@@ -121,6 +121,84 @@ const WHATSAPP_NUMBER = "522491416875";
   setTimeout(revealVisible, 2000);
   addEventListener('load', () => setTimeout(revealVisible, 400));
 
+  /* ---------- galería «Trabajos reales» + visor ----------
+     Los enlaces apuntan al archivo grande, así que sin JS (o sin <dialog>) se abren igual en otra pestaña. */
+  (function gallery() {
+    const tiles = $$('.g-tile');
+    const lb = $('#lb');
+    if (!tiles.length || !lb || typeof lb.showModal !== 'function') return;
+    const stage = $('#lb-stage');
+    const capEl = $('#lb-cap');
+    const countEl = $('#lb-count');
+    let idx = 0;
+    let opener = null;
+
+    function clearStage() {
+      const v = stage.querySelector('video');
+      if (v) v.pause();
+      stage.replaceChildren();
+    }
+
+    function show(i) {
+      idx = (i + tiles.length) % tiles.length;
+      const t = tiles[idx];
+      const cap = t.dataset.cap || '';
+      clearStage();
+      if (t.dataset.kind === 'video') {
+        const v = document.createElement('video');
+        v.controls = true;
+        v.playsInline = true;
+        v.autoplay = true;
+        v.preload = 'auto';
+        v.poster = t.dataset.poster || '';
+        v.setAttribute('aria-label', cap);
+        v.src = t.getAttribute('href');
+        stage.append(v);
+      } else {
+        const im = new Image();
+        im.alt = cap;
+        im.decoding = 'async';
+        im.src = t.getAttribute('href');
+        stage.append(im);
+      }
+      capEl.textContent = cap;
+      countEl.textContent = `${pad(idx + 1)} / ${pad(tiles.length)}`;
+    }
+
+    tiles.forEach((t, i) => t.addEventListener('click', (e) => {
+      e.preventDefault();
+      opener = t;
+      show(i);
+      lb.showModal();
+      document.body.classList.add('lock');
+    }));
+
+    lb.addEventListener('close', () => {
+      clearStage();
+      document.body.classList.remove('lock');
+      if (opener) opener.focus({ preventScroll: true });
+    });
+    $('#lb-close').addEventListener('click', () => lb.close());
+    $('#lb-prev').addEventListener('click', () => show(idx - 1));
+    $('#lb-next').addEventListener('click', () => show(idx + 1));
+    lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+    lb.addEventListener('keydown', (e) => {
+      if (e.target.closest('video') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return; // el video usa las flechas para adelantar
+      if (e.key === 'ArrowLeft') show(idx - 1);
+      else if (e.key === 'ArrowRight') show(idx + 1);
+    });
+
+    // deslizar con el dedo para pasar de foto
+    let x0 = null;
+    stage.addEventListener('pointerdown', (e) => { x0 = e.pointerType === 'touch' ? e.clientX : null; });
+    stage.addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 60) show(idx + (dx < 0 ? 1 : -1));
+    });
+  })();
+
   /* ---------- reloj vivo ---------- */
   const clocks = $$('.clk');
   function clock() {
